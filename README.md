@@ -3,6 +3,10 @@
 An always-on-top 8-bit widget for macOS that shows the live state of every running
 Claude Code session, and makes a noise when one of them needs you.
 
+<p align="center">
+  <img src="docs/fleetwidget.png" alt="FleetWidget showing five Claude Code sessions: three idle, one done, one working" width="300">
+</p>
+
 ## Quickstart
 
 Requires macOS 12+ and a Swift toolchain (Xcode or the Command Line Tools).
