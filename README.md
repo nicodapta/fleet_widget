@@ -54,10 +54,13 @@ permission prompt. FleetWidget puts that on screen.
   When you background a conversation, the terminal stays open as the job's viewer; that
   pair is shown as one terminal row under the job's name, not as two.
 - **Click a row to jump to its terminal** — FleetWidget brings forward the app the
-  session runs in and, with Accessibility permission, the window whose title names the
-  session's folder. Hovering shows a pointer and a "Go to agent" hint. Dragging a row
-  still moves the panel. It reaches the window, not the
-  tab: Cursor and VS Code have no outside control for picking an integrated terminal.
+  session runs in, then the window for the session's folder. In Cursor and VS Code it
+  reopens that folder, so the editor focuses the window that already has it, even full
+  screen on another Space, with no permission needed. In other apps it raises the window
+  whose title names the folder, which needs Accessibility permission and only sees
+  windows on the current Space. Hovering shows a pointer and a "Go to agent" hint.
+  Dragging a row still moves the panel. It reaches the window, not the tab: Cursor and
+  VS Code have no outside control for picking an integrated terminal.
 - **Alerts on the two transitions that mean it is your turn**: a session finishing, and
   a session becoming blocked. Debounced by 750ms so a slash-command menu does not fire
   one, baselined at startup so pre-existing states do not, and latched so a held state
@@ -76,8 +79,10 @@ and runs the resulting status stream through a transition table.
 **The widget is strictly read-only.** It never writes to `~/.claude`, never installs a
 hook, and never touches your `statusLine` setting, so it cannot break a Claude Code
 install. It makes no network requests of any kind. The only things it writes are its own
-`UserDefaults` (mute state and panel position). Clicking a row asks for Accessibility
-permission the first time; it is used only to read window titles and raise one window.
+`UserDefaults` (mute state and panel position). To find an editor's window it reads, never
+writes, Cursor's or VS Code's own list of open folders. Clicking a row in any other app
+asks for Accessibility permission the first time; it is used only to read window titles
+and raise one window.
 
 The registry format is an **undocumented internal contract**. Field names and the status
 vocabulary can change in any Claude Code release. Everything this build relies on was
