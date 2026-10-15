@@ -49,6 +49,15 @@ permission prompt. FleetWidget puts that on screen.
 - **One row per live session**, labeled by session name or working-directory basename.
 - **Five states** — busy, blocked (waiting on you), done, idle, and shell (turn over,
   background command still running).
+- **Background jobs are marked apart** — a job with no terminal attached (`kind: "bg"`)
+  gets a `BG` tag and a `bg job` caption, and lists after the terminal sessions.
+  When you background a conversation, the terminal stays open as the job's viewer; that
+  pair is shown as one terminal row under the job's name, not as two.
+- **Click a row to jump to its terminal** — FleetWidget brings forward the app the
+  session runs in and, with Accessibility permission, the window whose title names the
+  session's folder. Hovering shows a pointer and a "Go to agent" hint. Dragging a row
+  still moves the panel. It reaches the window, not the
+  tab: Cursor and VS Code have no outside control for picking an integrated terminal.
 - **Alerts on the two transitions that mean it is your turn**: a session finishing, and
   a session becoming blocked. Debounced by 750ms so a slash-command menu does not fire
   one, baselined at startup so pre-existing states do not, and latched so a held state
@@ -67,7 +76,8 @@ and runs the resulting status stream through a transition table.
 **The widget is strictly read-only.** It never writes to `~/.claude`, never installs a
 hook, and never touches your `statusLine` setting, so it cannot break a Claude Code
 install. It makes no network requests of any kind. The only things it writes are its own
-`UserDefaults` (mute state and panel position).
+`UserDefaults` (mute state and panel position). Clicking a row asks for Accessibility
+permission the first time; it is used only to read window titles and raise one window.
 
 The registry format is an **undocumented internal contract**. Field names and the status
 vocabulary can change in any Claude Code release. Everything this build relies on was
@@ -79,6 +89,11 @@ observed against 2.1.240:
   command runs. It does not need you, and is tiered down accordingly.
 - `waitingFor` carries a short reason — `sandbox request`, `input needed`, `worker
   request`, `dialog open`, or a string supplied by a permission dialog.
+- `kind` is `interactive` for a terminal session and `bg` for a background job
+  (observed in 2.1.296). Anything else is treated as a terminal.
+- Backgrounding a turn leaves the terminal's own record frozen (typically at `busy`)
+  with `parkedJobId` set to the job's `jobId`. The widget hides that record while the
+  job is live.
 - Records are rewritten on every state change, so no transition is coalesced at the
   source. Debouncing is the widget's job.
 

@@ -13,11 +13,12 @@ enum PreviewRenderer {
         let now = Date()
         func makeSession(
             _ id: String, _ label: String, _ status: SessionStatus,
-            _ waitingFor: String?, secondsAgo: TimeInterval
+            _ waitingFor: String?, secondsAgo: TimeInterval,
+            kind: SessionKind = .terminal
         ) -> LiveSession {
             return LiveSession(
                 pid: 1, sessionId: id, label: label, cwd: "/tmp/\(label)",
-                status: status, waitingFor: waitingFor,
+                status: status, kind: kind, waitingFor: waitingFor,
                 statusChangedAt: now.addingTimeInterval(-secondsAgo),
                 startedAt: now.addingTimeInterval(-3600))
         }
@@ -35,9 +36,18 @@ enum PreviewRenderer {
                      isLatched: false),
             FleetRow(session: makeSession("f", "some-future-state", .unknown, nil, secondsAgo: 30),
                      isLatched: false),
+            FleetRow(session: makeSession("g", "Fund research agent", .busy, nil, secondsAgo: 95,
+                                          kind: .background),
+                     isLatched: false),
+            FleetRow(session: makeSession("h", "Nightly triage", .idle, nil, secondsAgo: 2400,
+                                          kind: .background),
+                     isLatched: false),
         ]
 
         render(rows: rows, to: path, scale: scale)
+        // The hover state, on a resting row where the hint has to carry itself.
+        render(rows: rows, to: (path as NSString).deletingPathExtension + "-hover.png",
+               scale: scale, hoverRow: 3)
 
         // The empty state is a distinct layout, so it gets its own frame.
         let base = (path as NSString).deletingPathExtension
@@ -128,11 +138,16 @@ enum PreviewRenderer {
         FileHandle.standardError.write("wrote \(path)\n".data(using: .utf8)!)
     }
 
-    private static func render(rows: [FleetRow], to path: String, scale: CGFloat) {
+    private static func render(rows: [FleetRow], to path: String, scale: CGFloat, hoverRow: Int? = nil) {
         let width = FleetContentView.panelWidth
         let height = FleetContentView.height(forRowCount: rows.count)
         let view = FleetContentView(frame: NSRect(x: 0, y: 0, width: width, height: height))
         view.rows = rows
+        if let hoverRow = hoverRow {
+            view.updateHover(at: NSPoint(
+                x: 60,
+                y: FleetContentView.headerHeight + (CGFloat(hoverRow) + 0.5) * FleetContentView.rowHeight))
+        }
 
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil,

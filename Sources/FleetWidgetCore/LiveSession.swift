@@ -7,6 +7,13 @@ public struct LiveSession: Equatable {
     public let label: String
     public let cwd: String
     public let status: SessionStatus
+    /// Terminal session or background job.
+    public let kind: SessionKind
+    /// The process running inside the terminal tab that shows this session, used
+    /// to find that terminal's window. Usually `pid`; for a background job a
+    /// terminal is attached to, the attached terminal's pid; nil for a job with
+    /// no terminal at all.
+    public let terminalPid: Int32?
     /// Why the session is blocked, when `status == .waiting`.
     ///
     /// Claude Code's vocabulary (2.1.240): "sandbox request", "input needed",
@@ -21,6 +28,8 @@ public struct LiveSession: Equatable {
         label: String,
         cwd: String,
         status: SessionStatus,
+        kind: SessionKind = .terminal,
+        terminalPid: Int32? = nil,
         waitingFor: String?,
         statusChangedAt: Date?,
         startedAt: Date?
@@ -30,18 +39,24 @@ public struct LiveSession: Equatable {
         self.label = label
         self.cwd = cwd
         self.status = status
+        self.kind = kind
+        self.terminalPid = terminalPid ?? (kind == .terminal ? pid : nil)
         self.waitingFor = waitingFor
         self.statusChangedAt = statusChangedAt
         self.startedAt = startedAt
     }
 
-    public init(record: SessionRecord) {
+    /// `attachedTerminalPid` marks a background job that a terminal is attached
+    /// to: the job is then presented as a terminal session hosted by that pid.
+    public init(record: SessionRecord, attachedTerminalPid: Int32? = nil) {
         self.init(
             pid: record.pid,
             sessionId: record.sessionId,
             label: record.displayLabel,
             cwd: record.cwd,
             status: SessionStatus(raw: record.status),
+            kind: attachedTerminalPid == nil ? SessionKind(raw: record.kind) : .terminal,
+            terminalPid: attachedTerminalPid,
             waitingFor: record.waitingFor,
             statusChangedAt: record.statusChangedAt,
             startedAt: record.startedDate

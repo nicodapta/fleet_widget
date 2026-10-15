@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         contentView.isMuted = preferences.isMuted
         contentView.onToggleMute = { [weak self] in self?.toggleMute() }
         contentView.onQuit = { NSApp.terminate(nil) }
+        contentView.onActivateRow = { row in TerminalFocuser.focus(row.session) }
 
         panel = FleetPanel(contentRect: NSRect(origin: startingOrigin(for: size), size: size))
         panel.contentView = contentView

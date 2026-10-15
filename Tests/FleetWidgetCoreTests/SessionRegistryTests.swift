@@ -203,4 +203,88 @@ final class SessionRegistryTests: XCTestCase {
         dir.write(pid: 200, json: recordJSON(pid: 200, sessionId: "second", status: "waiting", startedAtMs: ms + 1000))
         XCTAssertEqual(registry.poll().map { $0.sessionId }, ["first", "second", "third"])
     }
+
+    // MARK: - Kind
+
+    func testKindParsesBackgroundAndDefaultsToTerminal() {
+        XCTAssertEqual(SessionKind(raw: "bg"), .background)
+        XCTAssertEqual(SessionKind(raw: "interactive"), .terminal)
+        XCTAssertEqual(SessionKind(raw: nil), .terminal)
+        XCTAssertEqual(SessionKind(raw: "something-new"), .terminal)
+    }
+
+    func testBackgroundJobsSortAfterTerminals() {
+        let dir = FixtureDirectory(); let live = FakeLiveness()
+        // The background job started first, but still lists after both terminals.
+        dir.write(pid: 100, json: recordJSON(pid: 100, sessionId: "job", kind: "bg", startedAtMs: ms))
+        dir.write(pid: 200, json: recordJSON(pid: 200, sessionId: "term1", kind: "interactive", startedAtMs: ms + 1000))
+        dir.write(pid: 300, json: recordJSON(pid: 300, sessionId: "term2", startedAtMs: ms + 2000))
+        live.register(pid: 100, sessionStart: base)
+        live.register(pid: 200, sessionStart: base.addingTimeInterval(1))
+        live.register(pid: 300, sessionStart: base.addingTimeInterval(2))
+
+        let sessions = makeRegistry(dir, live).poll()
+        XCTAssertEqual(sessions.map { $0.sessionId }, ["term1", "term2", "job"])
+        XCTAssertEqual(sessions.map { $0.kind }, [.terminal, .terminal, .background])
+    }
+
+    func testParkedTerminalFoldsIntoAttachedJob() {
+        let dir = FixtureDirectory(); let live = FakeLiveness()
+        // The terminal backgrounded its turn while busy and never updated again.
+        dir.write(pid: 100, json: recordJSON(
+            pid: 100, sessionId: "term", name: "crm-23", status: "busy",
+            kind: "interactive", parkedJobId: "ae50df93", startedAtMs: ms))
+        dir.write(pid: 200, json: recordJSON(
+            pid: 200, sessionId: "ae50df93-eb5c", name: "Fund research agent", status: "idle",
+            kind: "bg", jobId: "ae50df93", startedAtMs: ms + 1000))
+        live.register(pid: 100, sessionStart: base)
+        live.register(pid: 200, sessionStart: base.addingTimeInterval(1))
+
+        let sessions = makeRegistry(dir, live).poll()
+        XCTAssertEqual(sessions.map { $0.label }, ["Fund research agent"])
+        XCTAssertEqual(sessions.first?.kind, .terminal)
+        XCTAssertEqual(sessions.first?.status, .idle)
+        // Focusing the row must reach the terminal tab, not the job's own process.
+        XCTAssertEqual(sessions.first?.terminalPid, 100)
+    }
+
+    func testParkedTerminalMatchesJobBySessionIdPrefixWithoutJobId() {
+        let dir = FixtureDirectory(); let live = FakeLiveness()
+        dir.write(pid: 100, json: recordJSON(
+            pid: 100, sessionId: "term", status: "busy", parkedJobId: "ae50df93", startedAtMs: ms))
+        dir.write(pid: 200, json: recordJSON(
+            pid: 200, sessionId: "ae50df93-eb5c", kind: "bg", startedAtMs: ms + 1000))
+        live.register(pid: 100, sessionStart: base)
+        live.register(pid: 200, sessionStart: base.addingTimeInterval(1))
+
+        XCTAssertEqual(makeRegistry(dir, live).poll().map { $0.sessionId }, ["ae50df93-eb5c"])
+    }
+
+    func testParkedTerminalKeepsItsRowWhenJobIsGone() {
+        let dir = FixtureDirectory(); let live = FakeLiveness()
+        dir.write(pid: 100, json: recordJSON(
+            pid: 100, sessionId: "term", status: "idle", parkedJobId: "gone1234", startedAtMs: ms))
+        live.register(pid: 100, sessionStart: base)
+
+        XCTAssertEqual(makeRegistry(dir, live).poll().map { $0.sessionId }, ["term"])
+    }
+
+    func testUnattachedJobStaysBackground() {
+        let dir = FixtureDirectory(); let live = FakeLiveness()
+        dir.write(pid: 200, json: recordJSON(
+            pid: 200, sessionId: "job", kind: "bg", jobId: "job00000", startedAtMs: ms))
+        live.register(pid: 200, sessionStart: base)
+
+        let job = makeRegistry(dir, live).poll().first
+        XCTAssertEqual(job?.kind, .background)
+        XCTAssertNil(job?.terminalPid)
+    }
+
+    func testTerminalSessionIsItsOwnTerminal() {
+        let dir = FixtureDirectory(); let live = FakeLiveness()
+        dir.write(pid: 100, json: recordJSON(pid: 100, sessionId: "s1", kind: "interactive", startedAtMs: ms))
+        live.register(pid: 100, sessionStart: base)
+
+        XCTAssertEqual(makeRegistry(dir, live).poll().first?.terminalPid, 100)
+    }
 }

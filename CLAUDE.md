@@ -35,6 +35,8 @@ Installed location is `/Applications/FleetWidget.app`. After changing code, run
 FleetWidgetCore  (pure logic, unit tested)
   SessionRecord     on-disk shape of ~/.claude/sessions/<pid>.json
   SessionStatus     busy | idle | waiting | shell | unknown
+  SessionKind       terminal | background (kind: "bg"); parked terminals fold into their job
+  WindowTitleMatcher  picks the window for a session from its cwd and window titles
   ProcessLiveness   kill(pid,0) + sysctl start time, for pid-reuse rejection
   SessionRegistry   polls the registry directory, tolerates partial reads
   TurnAlertEngine   transition table + debounce + baseline + latch
@@ -50,6 +52,7 @@ FleetWidget      (AppKit shell)
   IconRenderer      writes an .iconset from that same bitmap for iconutil
   PixelRenderer     draws a bitmap as a grid of rects (top-left origin, flipped space)
   AlertSound        mute-aware system sounds
+  TerminalFocuser   row click: activate the hosting app, raise its window via Accessibility
   PreviewRenderer   offscreen PNG render, dev aid
 ```
 

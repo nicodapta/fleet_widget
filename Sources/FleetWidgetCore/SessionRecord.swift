@@ -21,6 +21,11 @@ public struct SessionRecord: Codable, Equatable {
     public let entrypoint: String?
     public let version: String?
     public let messagingSocketPath: String?
+    /// On a background job: its short job id.
+    public let jobId: String?
+    /// On a terminal session: the job id of the background job this terminal
+    /// handed its conversation to and is now attached to as a viewer.
+    public let parkedJobId: String?
 
     /// Milliseconds since the Unix epoch, written when the session started.
     public let startedAt: Double?
@@ -41,6 +46,8 @@ public struct SessionRecord: Codable, Equatable {
         entrypoint: String? = nil,
         version: String? = nil,
         messagingSocketPath: String? = nil,
+        jobId: String? = nil,
+        parkedJobId: String? = nil,
         startedAt: Double? = nil,
         updatedAt: Double? = nil,
         statusUpdatedAt: Double? = nil
@@ -56,6 +63,8 @@ public struct SessionRecord: Codable, Equatable {
         self.entrypoint = entrypoint
         self.version = version
         self.messagingSocketPath = messagingSocketPath
+        self.jobId = jobId
+        self.parkedJobId = parkedJobId
         self.startedAt = startedAt
         self.updatedAt = updatedAt
         self.statusUpdatedAt = statusUpdatedAt

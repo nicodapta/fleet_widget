@@ -51,6 +51,9 @@ app: release icon
 	cp "$(BUILD_DIR)/release/$(APP_NAME)" "$(APP)/Contents/MacOS/$(APP_NAME)"
 	cp Resources/Info.plist "$(APP)/Contents/Info.plist"
 	cp "$(ICNS)" "$(APP)/Contents/Resources/AppIcon.icns"
+	# Ad-hoc signature. macOS ties Accessibility permission to the code
+	# signature; an unsigned bundle never matches its own Settings entry.
+	codesign --force --sign - --identifier com.nicolasrojas.fleetwidget "$(APP)"
 	@echo "Built $(APP)"
 
 ## Build the bundle and launch it

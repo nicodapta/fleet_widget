@@ -49,6 +49,9 @@ func recordJSON(
     name: String? = "project-a1",
     status: String? = "idle",
     waitingFor: String? = nil,
+    kind: String? = nil,
+    jobId: String? = nil,
+    parkedJobId: String? = nil,
     startedAtMs: Double,
     statusUpdatedAtMs: Double? = nil
 ) -> String {
@@ -61,6 +64,9 @@ func recordJSON(
     if let name = name { fields.append("\"name\": \"\(name)\"") }
     if let status = status { fields.append("\"status\": \"\(status)\"") }
     if let waitingFor = waitingFor { fields.append("\"waitingFor\": \"\(waitingFor)\"") }
+    if let kind = kind { fields.append("\"kind\": \"\(kind)\"") }
+    if let jobId = jobId { fields.append("\"jobId\": \"\(jobId)\"") }
+    if let parked = parkedJobId { fields.append("\"parkedJobId\": \"\(parked)\"") }
     if let s = statusUpdatedAtMs { fields.append("\"statusUpdatedAt\": \(s)") }
     return "{\n  " + fields.joined(separator: ",\n  ") + "\n}"
 }

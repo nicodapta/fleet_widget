@@ -74,13 +74,53 @@ public final class SessionRegistry {
             lastGood.removeValue(forKey: key)
         }
 
-        live.sort { lhs, rhs in
-            let l = lhs.startedAt ?? 0
-            let r = rhs.startedAt ?? 0
+        let sessions = SessionRegistry.mergeParkedTerminals(live)
+
+        // Terminals first, background jobs after: a background job has no window
+        // to switch to, so it should not sit between the ones that do.
+        return sessions.sorted { lhs, rhs in
+            let lb = lhs.session.kind == .background
+            let rb = rhs.session.kind == .background
+            if lb != rb { return rb }
+            let l = lhs.record.startedAt ?? 0
+            let r = rhs.record.startedAt ?? 0
             if l != r { return l < r }
-            return lhs.pid < rhs.pid
+            return lhs.record.pid < rhs.record.pid
+        }.map { $0.session }
+    }
+
+    /// Folds a terminal that backgrounded its conversation into the job it handed
+    /// off to.
+    ///
+    /// Backgrounding moves the conversation into a `bg` job process, but the
+    /// terminal stays open as the job's viewer and keeps its own record, frozen
+    /// at whatever status it had when it let go (usually `busy`) and pointing at
+    /// the job through `parkedJobId`. Showing both would draw one terminal tab as
+    /// two rows, one of them stuck on "working". So the parked record is dropped
+    /// and the job is presented as the terminal session it is being viewed in.
+    /// A parked terminal whose job is gone keeps its own row.
+    static func mergeParkedTerminals(
+        _ records: [SessionRecord]
+    ) -> [(record: SessionRecord, session: LiveSession)] {
+        func jobKey(_ job: SessionRecord) -> String? {
+            guard SessionKind(raw: job.kind) == .background else { return nil }
+            return job.jobId ?? String(job.sessionId.prefix(8))
         }
-        return live.map { LiveSession(record: $0) }
+        let liveJobs = Set(records.compactMap(jobKey))
+        // Job id -> pid of the terminal attached to it.
+        var attachedTerminal: [String: Int32] = [:]
+        for record in records {
+            guard let parked = record.parkedJobId, liveJobs.contains(parked) else { continue }
+            attachedTerminal[parked] = record.pid
+        }
+
+        var result: [(record: SessionRecord, session: LiveSession)] = []
+        for record in records {
+            if let parked = record.parkedJobId, attachedTerminal[parked] != nil { continue }
+            let terminalPid = jobKey(record).flatMap { attachedTerminal[$0] }
+            result.append((record, LiveSession(record: record, attachedTerminalPid: terminalPid)))
+        }
+        return result
     }
 
     /// Registry files, or an empty list when the directory is missing or

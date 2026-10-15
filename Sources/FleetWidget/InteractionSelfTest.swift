@@ -50,12 +50,33 @@ enum InteractionSelfTest {
         check(view.handleClick(at: center(of: view.quitHitRect)) && quitFired,
               "clicking the quit glyph quits")
 
-        // A click on a session row must fall through to the window drag.
+        // A click on a session row is not taken by a header control; it lands
+        // on the row, which focuses its terminal or drags the panel.
         muteFired = false
         quitFired = false
         let rowPoint = NSPoint(x: 60, y: FleetContentView.headerHeight + 20)
         check(!view.handleClick(at: rowPoint) && !muteFired && !quitFired,
-              "clicking a row falls through to dragging")
+              "clicking a row is not taken by a header control")
+        check(view.rowIndex(at: rowPoint) == 0, "clicking a row hits that row")
+        check(view.rowIndex(at: center(of: view.muteHitRect)) == nil,
+              "the header is not a row")
+        let belowRows = NSPoint(x: 60, y: FleetContentView.headerHeight + FleetContentView.rowHeight + 2)
+        check(view.rowIndex(at: belowRows) == nil, "the padding below the last row is not a row")
+
+        // Hover: a navigable row lights up, the header and empty space do not,
+        // and a background job with no terminal is never offered as a link.
+        view.updateHover(at: rowPoint)
+        check(view.hoveredIndex == 0, "hovering a row highlights it")
+        view.updateHover(at: center(of: view.muteHitRect))
+        check(view.hoveredIndex == nil, "hovering the header highlights nothing")
+        view.rows = [FleetRow(
+            session: LiveSession(
+                pid: 2, sessionId: "job", label: "job", cwd: "/tmp",
+                status: .busy, kind: .background, waitingFor: nil,
+                statusChangedAt: Date(), startedAt: Date()),
+            isLatched: false)]
+        view.updateHover(at: rowPoint)
+        check(view.hoveredIndex == nil, "a background job with no terminal is not a link")
 
         for failure in failures { print("FAIL \(failure)") }
         print(failures.isEmpty ? "interaction self-test passed" : "interaction self-test FAILED")
